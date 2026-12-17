@@ -12,6 +12,7 @@ import prepare_data
 import task1_ewma
 import task2_rolling_corr
 import task3_var_es
+import make_tables
 
 
 def check_dirs() -> None:
@@ -63,8 +64,14 @@ def task3_var_es_func() -> None:
     print("[ok] Task 3: HS VaR & ES completed.")
 
 
+def build_report_tables() -> None:
+    """Generate summary tables and verify figures."""
+    make_tables.main()
+    print("[ok] Summary tables & figure checks completed.")
+
+
 def main() -> None:
-    """Run pipeline checks, data preparation, and tasks."""
+    """Run pipeline checks, data preparation, analysis tasks, and tables."""
     print("=== BECO7010 UK Financial Econometrics Pipeline ===")
     print(f"Sample Period : {config.START_DATE} -> {config.END_DATE}")
     print(f"EWMA lambda   : {config.EWMA_LAMBDA}")
@@ -77,6 +84,7 @@ def main() -> None:
     task1_ewma_vol()
     task2_rolling_corr_func()
     task3_var_es_func()
+    build_report_tables()
 
     print("=== Pipeline completed ===")
 

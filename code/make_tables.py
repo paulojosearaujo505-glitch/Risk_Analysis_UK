@@ -1,0 +1,127 @@
+"""
+Create publication-ready summary tables and verify figures for the report.
+Outputs: output/summary_stats.csv and output/key_results.csv
+"""
+
+import sys
+from pathlib import Path
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import config
+
+
+def build_summary_stats() -> None:
+    """Compute descriptive statistics for equity, gilt yield changes, gilt return, and portfolio."""
+    df = pd.read_csv(config.PROCESSED_FILE, parse_dates=["Date"])
+
+    # Construct gilt return and 60/40 portfolio return
+    df["gilt_ret"] = -config.BOND_DURATION * df["gilt_dy"]
+    df["port_ret"] = (
+        config.EQ_WEIGHT * df["ftse_ret"]
+        + config.BOND_WEIGHT * df["gilt_ret"]
+    )
+
+    cols = ["ftse_ret", "gilt_dy", "gilt_ret", "port_ret"]
+    labels = {
+        "ftse_ret": "FTSE 100 Log Return",
+        "gilt_dy": "10y Gilt Yield Change",
+        "gilt_ret": "Gilt Return (Duration Proxy)",
+        "port_ret": "60/40 Portfolio Return",
+    }
+
+    rows = []
+    for c in cols:
+        s = df[c].dropna()
+        rows.append({
+            "Series": labels[c],
+            "N": len(s),
+            "Mean": s.mean(),
+            "Std Dev": s.std(),
+            "Min": s.min(),
+            "Median": s.median(),
+            "Max": s.max(),
+            "Skewness": s.skew(),
+            "Kurtosis": s.kurtosis(),
+        })
+
+    stats_df = pd.DataFrame(rows).round(6)
+    config.OUTPUT.mkdir(parents=True, exist_ok=True)
+    stats_df.to_csv(config.OUTPUT / "summary_stats.csv", index=False)
+
+    print("=== Descriptive Statistics Table ===")
+    print(stats_df.to_string(index=False))
+
+
+def build_key_results() -> None:
+    """Compile key findings from Tasks 1, 2, and 3 into one summary table."""
+    ewma = pd.read_csv(config.OUTPUT / "ewma_vol.csv", parse_dates=["Date"])
+    corr = pd.read_csv(config.OUTPUT / "rolling_corr.csv", parse_dates=["Date"])
+    var_es = pd.read_csv(config.OUTPUT / "var_es.csv", parse_dates=["Date"])
+    backtest = pd.read_csv(config.OUTPUT / "backtest_summary.csv")
+
+    # Task 1 metrics
+    peak_idx = ewma["ewma_vol_ann"].idxmax()
+    mean_vol = ewma["ewma_vol_ann"].mean()
+    peak_vol = ewma.loc[peak_idx, "ewma_vol_ann"]
+    peak_date = ewma.loc[peak_idx, "Date"].date()
+
+    # Task 2 metrics
+    valid_corr = corr.dropna(subset=["rolling_corr_252"])
+    min_c = valid_corr.loc[valid_corr["rolling_corr_252"].idxmin()]
+    max_c = valid_corr.loc[valid_corr["rolling_corr_252"].idxmax()]
+
+    # Task 3 metrics
+    bt_dict = dict(zip(backtest["metric"], backtest["value"]))
+    mean_es = var_es["hs_es_99"].dropna().mean()
+
+    rows = [
+        ("Task 1: EWMA Lambda", config.EWMA_LAMBDA),
+        ("Task 1: Mean Annualised Volatility", f"{mean_vol:.2%}"),
+        ("Task 1: Peak Annualised Volatility", f"{peak_vol:.2%} ({peak_date})"),
+        ("Task 2: Window Length (days)", config.ROLLING_WINDOW),
+        ("Task 2: Mean Rolling Correlation", f"{valid_corr['rolling_corr_252'].mean():.4f}"),
+        ("Task 2: Min Rolling Correlation", f"{min_c['rolling_corr_252']:.4f} ({min_c['Date'].date()})"),
+        ("Task 2: Max Rolling Correlation", f"{max_c['rolling_corr_252']:.4f} ({max_c['Date'].date()})"),
+        ("Task 3: Portfolio Weights", f"{config.EQ_WEIGHT:.0%} Equity / {config.BOND_WEIGHT:.0%} Gilt"),
+        ("Task 3: VaR Exceptions / N", f"{bt_dict['VaR exceptions (x)']} / {bt_dict['Out-of-sample days (N)']}"),
+        ("Task 3: Exception Rate vs Expected", f"{float(bt_dict['Exception rate']):.2%} vs {float(bt_dict['Expected rate']):.2%}"),
+        ("Task 3: Kupiec POF p-value", bt_dict["Kupiec p-value"]),
+        ("Task 3: Christoffersen Independence p-value", bt_dict["Christoffersen p-value"]),
+        ("Task 3: Mean 99% ES (daily)", f"{mean_es:.2%}"),
+    ]
+
+    key_df = pd.DataFrame(rows, columns=["Metric", "Value"])
+    key_df.to_csv(config.OUTPUT / "key_results.csv", index=False)
+
+    print("\n=== Key Results Summary ===")
+    print(key_df.to_string(index=False))
+
+
+def check_figures() -> None:
+    """Verify that all required report figures exist and are non-empty."""
+    expected = [
+        "task1_ewma_vol.png",
+        "task2_rolling_corr.png",
+        "task3_var_es.png",
+    ]
+    print("\n=== Figure Verification ===")
+    for name in expected:
+        path = config.FIGURES / name
+        if path.exists() and path.stat().st_size > 0:
+            kb = path.stat().st_size / 1024
+            print(f"[ok] {name} ({kb:.1f} KB)")
+        else:
+            print(f"[MISSING] {name}")
+
+
+def main() -> None:
+    build_summary_stats()
+    build_key_results()
+    check_figures()
+    print("\nSaved tables: output/summary_stats.csv, output/key_results.csv")
+
+
+if __name__ == "__main__":
+    main()

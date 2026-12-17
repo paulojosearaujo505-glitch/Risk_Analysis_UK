@@ -1,0 +1,14 @@
+Metric,Value
+Task 1: EWMA Lambda,0.94
+Task 1: Mean Annualised Volatility,16.00%
+Task 1: Peak Annualised Volatility,72.80% (2008-10-21)
+Task 2: Window Length (days),252
+Task 2: Mean Rolling Correlation,0.2369
+Task 2: Min Rolling Correlation,-0.3822 (2024-06-21)
+Task 2: Max Rolling Correlation,0.6519 (2011-11-16)
+Task 3: Portfolio Weights,60% Equity / 40% Gilt
+Task 3: VaR Exceptions / N,95 / 6059
+Task 3: Exception Rate vs Expected,1.57% vs 1.00%
+Task 3: Kupiec POF p-value,0.0
+Task 3: Christoffersen Independence p-value,0.0
+Task 3: Mean 99% ES (daily),2.04%
