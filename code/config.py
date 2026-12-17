@@ -1,19 +1,28 @@
+"""
+Central configuration for the BECO7010 UK Financial Econometrics project.
+All paths and model parameters are defined here.
+"""
+
 from pathlib import Path
 
+# Project directories
 ROOT = Path(__file__).resolve().parent.parent
 DATA_RAW = ROOT / "data" / "raw"
 DATA_PROC = ROOT / "data" / "processed"
 OUTPUT = ROOT / "output"
 FIGURES = ROOT / "figures"
 
+# Data files
 RAW_EQUITY_FILE = DATA_RAW / "ftse100_raw.csv"
 RAW_BOND_FILE = DATA_RAW / "gilt10y_raw.csv"
 PROCESSED_FILE = DATA_PROC / "uk_dataset.csv"
 
-EQUITY_TICKER = "^FTSE"
+# Data identifiers and sample period
+EQUITY_TICKER = "^FTSE"  # FTSE 100 daily close (Yahoo Finance)
 START_DATE = "2000-01-01"
 END_DATE = "2024-12-31"
 
+# Model parameters
 EWMA_LAMBDA = 0.94
 ROLLING_WINDOW = 252
 VAR_LEVEL = 0.99

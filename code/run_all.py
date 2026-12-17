@@ -1,30 +1,69 @@
+"""
+Main entry point for the BECO7010 UK Financial Econometrics pipeline.
+Usage (from repo root): python code/run_all.py
+"""
+
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config
 
-def check_dirs():
-    for d in (config.DATA_RAW, config.DATA_PROC, config.OUTPUT, config.FIGURES):
-        d.mkdir(parents=True, exist_ok=True)
-    print("[ok] output directories exist")
 
-def check_inputs():
-    missing = [f for f in (config.RAW_EQUITY_FILE, config.RAW_BOND_FILE) if not f.exists()]
+def check_dirs() -> None:
+    """Create required output directories if missing."""
+    for folder in (config.DATA_RAW, config.DATA_PROC, config.OUTPUT, config.FIGURES):
+        folder.mkdir(parents=True, exist_ok=True)
+    print("[ok] Output directories ready.")
+
+
+def check_inputs() -> None:
+    """Ensure raw data files exist before running the analysis."""
+    required = (config.RAW_EQUITY_FILE, config.RAW_BOND_FILE)
+    missing = [f for f in required if not f.exists()]
+
     if missing:
-        print("ERROR: missing raw input file(s):")
+        print("ERROR: Missing raw input file(s):")
         for f in missing:
-            print("  -", f.relative_to(config.ROOT))
-        print("Next session: download the raw CSVs into data/raw/.")
+            print(f"  - {f.relative_to(config.ROOT)}")
         sys.exit(1)
-    print("[ok] raw inputs present")
 
-def main():
-    print("=== BECO7010 UK Financial Econometrics pipeline ===")
-    print("Sample period:", config.START_DATE, "->", config.END_DATE)
-    print("EWMA lambda:", config.EWMA_LAMBDA)
-    print("VaR window:", config.ROLLING_WINDOW, "days at", config.VAR_LEVEL)
+    print("[ok] Raw input files present.")
+
+
+# --- Analysis Tasks (Sessions 4-7) ---
+
+def task1_ewma_vol() -> None:
+    """Task 1: EWMA volatility (lambda = 0.94)."""
+    print("[pending] Task 1: EWMA volatility (Session 4).")
+
+
+def task2_rolling_corr() -> None:
+    """Task 2: 252-day rolling stock-bond correlation."""
+    print("[pending] Task 2: Rolling correlation (Session 5).")
+
+
+def task3_var_es() -> None:
+    """Task 3: 1-day 99% HS VaR, ES, and backtesting."""
+    print("[pending] Task 3: HS VaR & ES (Sessions 6-7).")
+
+
+def main() -> None:
+    """Run pipeline checks and tasks."""
+    print("=== BECO7010 UK Financial Econometrics Pipeline ===")
+    print(f"Sample Period : {config.START_DATE} -> {config.END_DATE}")
+    print(f"EWMA lambda   : {config.EWMA_LAMBDA}")
+    print(f"VaR window    : {config.ROLLING_WINDOW}d at {config.VAR_LEVEL:.0%}")
+
     check_dirs()
     check_inputs()
+
+    task1_ewma_vol()
+    task2_rolling_corr()
+    task3_var_es()
+
+    print("=== Pipeline skeleton completed ===")
+
 
 if __name__ == "__main__":
     main()
