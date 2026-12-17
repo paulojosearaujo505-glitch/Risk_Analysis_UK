@@ -11,6 +11,7 @@ import config
 import prepare_data
 import task1_ewma
 import task2_rolling_corr
+import task3_var_es
 
 
 def check_dirs() -> None:
@@ -56,9 +57,10 @@ def task2_rolling_corr_func() -> None:
     print("[ok] Task 2: Rolling correlation completed.")
 
 
-def task3_var_es() -> None:
+def task3_var_es_func() -> None:
     """Task 3: 1-day 99% HS VaR, ES, and backtesting."""
-    print("[pending] Task 3: HS VaR & ES (Sessions 6-7).")
+    task3_var_es.main()
+    print("[ok] Task 3: HS VaR & ES completed.")
 
 
 def main() -> None:
@@ -74,7 +76,7 @@ def main() -> None:
 
     task1_ewma_vol()
     task2_rolling_corr_func()
-    task3_var_es()
+    task3_var_es_func()
 
     print("=== Pipeline completed ===")
 

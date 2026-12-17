@@ -1,0 +1,14 @@
+metric,value
+Portfolio weights,60% Equity / 40% Gilt
+Gilt duration proxy,8.0
+Window (days),252
+VaR confidence,0.99
+Out-of-sample days (N),6059
+VaR exceptions (x),95
+Exception rate,0.01568
+Expected rate,0.010000000000000009
+Kupiec LR (uc),16.8297
+Kupiec p-value,0.0
+Christoffersen LR (ind),26.9826
+Christoffersen p-value,0.0
+Mean ES 99% (daily),0.02036

@@ -26,3 +26,8 @@ END_DATE = "2024-12-31"
 EWMA_LAMBDA = 0.94
 ROLLING_WINDOW = 252
 VAR_LEVEL = 0.99
+
+# Portfolio parameters (two-asset: FTSE 100 equity + 10y gilt)
+EQ_WEIGHT = 0.60          # 60% equity
+BOND_WEIGHT = 0.40        # 40% gilt
+BOND_DURATION = 8.0       # Modified duration proxy for 10y par gilt
