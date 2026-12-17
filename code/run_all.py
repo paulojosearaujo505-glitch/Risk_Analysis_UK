@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config
 import prepare_data
+import task1_ewma
 
 
 def check_dirs() -> None:
@@ -44,7 +45,8 @@ def prepare_dataset() -> None:
 
 def task1_ewma_vol() -> None:
     """Task 1: EWMA volatility (lambda = 0.94)."""
-    print("[pending] Task 1: EWMA volatility (Session 4).")
+    task1_ewma.main()
+    print("[ok] Task 1: EWMA volatility completed.")
 
 
 def task2_rolling_corr() -> None:
