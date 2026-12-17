@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config
 import prepare_data
 import task1_ewma
+import task2_rolling_corr
 
 
 def check_dirs() -> None:
@@ -41,7 +42,7 @@ def prepare_dataset() -> None:
     print(f"[ok] Processed dataset saved ({len(df)} rows, 0 NaNs).")
 
 
-# --- Analysis Tasks (Sessions 4-7) ---
+# --- Analysis Tasks ---
 
 def task1_ewma_vol() -> None:
     """Task 1: EWMA volatility (lambda = 0.94)."""
@@ -49,9 +50,10 @@ def task1_ewma_vol() -> None:
     print("[ok] Task 1: EWMA volatility completed.")
 
 
-def task2_rolling_corr() -> None:
+def task2_rolling_corr_func() -> None:
     """Task 2: 252-day rolling stock-bond correlation."""
-    print("[pending] Task 2: Rolling correlation (Session 5).")
+    task2_rolling_corr.main()
+    print("[ok] Task 2: Rolling correlation completed.")
 
 
 def task3_var_es() -> None:
@@ -71,7 +73,7 @@ def main() -> None:
     prepare_dataset()
 
     task1_ewma_vol()
-    task2_rolling_corr()
+    task2_rolling_corr_func()
     task3_var_es()
 
     print("=== Pipeline completed ===")
