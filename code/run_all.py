@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config
+import prepare_data
 
 
 def check_dirs() -> None:
@@ -31,6 +32,14 @@ def check_inputs() -> None:
     print("[ok] Raw input files present.")
 
 
+def prepare_dataset() -> None:
+    """Clean, align, and transform raw CSVs into data/processed/uk_dataset.csv."""
+    eq, bd = prepare_data.load_raw_data()
+    df = prepare_data.align_and_transform(eq, bd)
+    df.to_csv(config.PROCESSED_FILE, index=False)
+    print(f"[ok] Processed dataset saved ({len(df)} rows, 0 NaNs).")
+
+
 # --- Analysis Tasks (Sessions 4-7) ---
 
 def task1_ewma_vol() -> None:
@@ -49,7 +58,7 @@ def task3_var_es() -> None:
 
 
 def main() -> None:
-    """Run pipeline checks and tasks."""
+    """Run pipeline checks, data preparation, and tasks."""
     print("=== BECO7010 UK Financial Econometrics Pipeline ===")
     print(f"Sample Period : {config.START_DATE} -> {config.END_DATE}")
     print(f"EWMA lambda   : {config.EWMA_LAMBDA}")
@@ -57,12 +66,13 @@ def main() -> None:
 
     check_dirs()
     check_inputs()
+    prepare_dataset()
 
     task1_ewma_vol()
     task2_rolling_corr()
     task3_var_es()
 
-    print("=== Pipeline skeleton completed ===")
+    print("=== Pipeline completed ===")
 
 
 if __name__ == "__main__":
