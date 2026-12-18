@@ -1,10 +1,12 @@
 """
-Inspect raw UK equity and bond CSVs (shape, dates, missing values).
+Inspect the raw UK equity and gilt CSVs: shape, date range and missing values.
+
 Usage: python code/inspect_raw.py
 """
 
 import sys
 from pathlib import Path
+
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -12,10 +14,8 @@ import config
 
 
 def inspect_equity() -> None:
-    """Check FTSE 100 raw file."""
+    """Summarise the raw FTSE 100 file (Yahoo Finance)."""
     df = pd.read_csv(config.RAW_EQUITY_FILE)
-
-    # Convert Date column to datetime
     df["Date"] = pd.to_datetime(df["Date"])
 
     print("--- EQUITY (FTSE 100) ---")
@@ -25,12 +25,12 @@ def inspect_equity() -> None:
 
 
 def inspect_bond() -> None:
-    """Check 10-year gilt par yield raw file."""
-    # Skip BoE metadata row and rename columns
-    df = pd.read_csv(config.RAW_BOND_FILE, skiprows=1)
-    df.columns = ["Date", "Yield"]
+    """Summarise the raw 10-year gilt par yield file (Bank of England, IUDMNPY)."""
+    # The first line of the BoE file is the header (DATE,IUDMNPY), so no rows are skipped
+    df = pd.read_csv(config.RAW_BOND_FILE)
+    df = df.rename(columns={"DATE": "Date", "IUDMNPY": "Yield"})
 
-    # Parse BoE date format (DD Mon YYYY) and yield values
+    # BoE dates use the format DD Mon YYYY (e.g. 04 Jan 2000)
     df["Date"] = pd.to_datetime(df["Date"], format="%d %b %Y")
     df["Yield"] = pd.to_numeric(df["Yield"], errors="coerce")
 

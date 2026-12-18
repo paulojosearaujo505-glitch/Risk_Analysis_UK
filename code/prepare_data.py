@@ -1,10 +1,15 @@
 """
-Clean, align, and transform raw UK equity and gilt data.
-Outputs data/processed/uk_dataset.csv with daily returns and yield changes.
+Clean, align and transform the raw UK equity and gilt data.
+
+Output: data/processed/uk_dataset.csv with daily FTSE 100 log returns
+and daily changes in the 10-year gilt yield.
+
+Usage: python code/prepare_data.py
 """
 
 import sys
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -13,19 +18,25 @@ import config
 
 
 def load_raw_data() -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Load and clean raw FTSE 100 and 10-year gilt yield CSVs."""
-    # Load equity data
+    """Load and clean the raw FTSE 100 and 10-year gilt yield CSVs."""
+    # Equity: Yahoo Finance FTSE 100 daily close
     eq = pd.read_csv(config.RAW_EQUITY_FILE)
     eq["Date"] = pd.to_datetime(eq["Date"])
     eq = eq[["Date", "Close"]].rename(columns={"Close": "ftse_close"})
     eq["ftse_close"] = pd.to_numeric(eq["ftse_close"], errors="coerce")
 
-    # Load bond data (skip BoE metadata row)
-    bd = pd.read_csv(config.RAW_BOND_FILE, skiprows=1)
-    bd.columns = ["Date", "Yield"]
+    # Bond: the first line of the BoE file is the header (DATE,IUDMNPY), so no rows are skipped
+    bd = pd.read_csv(config.RAW_BOND_FILE)
+    bd = bd.rename(columns={"DATE": "Date", "IUDMNPY": "Yield"})
     bd["Date"] = pd.to_datetime(bd["Date"], format="%d %b %Y")
     bd["Yield"] = pd.to_numeric(bd["Yield"], errors="coerce")
-    # Convert percent per annum to decimal (e.g., 4.60% -> 0.0460)
+
+    # Guard against the header being misread and the first observation being lost
+    assert bd["Date"].iloc[0] == pd.Timestamp("2000-01-04"), (
+        "First gilt observation missing: check how the BoE file is parsed"
+    )
+
+    # Convert percent per annum to decimal (e.g. 4.60% -> 0.0460)
     bd["gilt_yield"] = bd["Yield"] / 100.0
     bd = bd[["Date", "gilt_yield"]]
 
@@ -41,13 +52,13 @@ def align_and_transform(eq: pd.DataFrame, bd: pd.DataFrame) -> pd.DataFrame:
     # Keep only dates present in both datasets
     df = pd.merge(eq, bd, on="Date", how="inner").sort_values("Date").reset_index(drop=True)
 
-    # Daily log return for FTSE 100
+    # Daily log return for the FTSE 100
     df["ftse_ret"] = np.log(df["ftse_close"] / df["ftse_close"].shift(1))
 
-    # Daily change in 10-year gilt yield (in decimal)
+    # Daily change in the 10-year gilt yield (decimal)
     df["gilt_dy"] = df["gilt_yield"].diff()
 
-    # Drop first observation where returns/differences are NaN
+    # Drop the first row, where the return and the yield change are NaN
     df = df.dropna(subset=["ftse_ret", "gilt_dy"]).reset_index(drop=True)
 
     return df
@@ -57,7 +68,7 @@ def main() -> None:
     eq, bd = load_raw_data()
     df = align_and_transform(eq, bd)
 
-    # Save processed dataset
+    # Save the processed dataset
     config.DATA_PROC.mkdir(parents=True, exist_ok=True)
     df.to_csv(config.PROCESSED_FILE, index=False)
 
