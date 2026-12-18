@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config
 import prepare_data
-import task1_ewma
+import task1_riskmetrics
 import task2_rolling_corr
 import task3_var_es
 import make_tables
@@ -46,10 +46,10 @@ def prepare_dataset() -> None:
 
 # --- Analysis Tasks ---
 
-def task1_ewma_vol() -> None:
-    """Task 1: EWMA volatility (lambda = 0.94)."""
-    task1_ewma.main()
-    print("[ok] Task 1: EWMA volatility completed.")
+def task1_riskmetrics_vol() -> None:
+    """Task 1: RiskMetrics volatility (lambda = 0.94)."""
+    task1_riskmetrics.main()
+    print("[ok] Task 1: RiskMetrics volatility completed.")
 
 
 def task2_rolling_corr_func() -> None:
@@ -74,14 +74,14 @@ def main() -> None:
     """Run pipeline checks, data preparation, analysis tasks, and tables."""
     print("=== BECO7010 UK Financial Econometrics Pipeline ===")
     print(f"Sample Period : {config.START_DATE} -> {config.END_DATE}")
-    print(f"EWMA lambda   : {config.EWMA_LAMBDA}")
+    print(f"RiskMetrics lambda : {config.RISKMETRICS_LAMBDA}")
     print(f"VaR window    : {config.ROLLING_WINDOW}d at {config.VAR_LEVEL:.0%}")
 
     check_dirs()
     check_inputs()
     prepare_dataset()
 
-    task1_ewma_vol()
+    task1_riskmetrics_vol()
     task2_rolling_corr_func()
     task3_var_es_func()
     build_report_tables()
