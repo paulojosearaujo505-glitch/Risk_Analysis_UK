@@ -1,14 +1,21 @@
 Metric,Value
 Task 1: RiskMetrics Lambda,0.94
-Task 1: Mean Annualised Volatility,16.00%
+Task 1: Mean Annualised Volatility,15.90%
 Task 1: Peak Annualised Volatility,72.80% (2008-10-21)
+Task 1: Peak Gilt Yield Volatility,277 bp (2022-09-29)
+Task 1b: Best Volatility Model (QLIKE),"GJR-GARCH(1,1), Student-t"
 Task 2: Window Length (days),252
-Task 2: Mean Rolling Correlation,0.2369
-Task 2: Min Rolling Correlation,-0.3822 (2024-06-21)
-Task 2: Max Rolling Correlation,0.6519 (2011-11-16)
+Task 2: Mean Rolling Correlation,-0.2381
+Task 2: Min Rolling Correlation (strongest hedge),-0.6564 (2011-11-16)
+Task 2: Max Rolling Correlation (weakest diversification),0.3807 (2024-06-21)
 Task 3: Portfolio Weights,60% Equity / 40% Gilt
-Task 3: VaR Exceptions / N,95 / 6059
-Task 3: Exception Rate vs Expected,1.57% vs 1.00%
-Task 3: Kupiec POF p-value,0.0
-Task 3: Christoffersen Independence p-value,0.0
-Task 3: Mean 99% ES (daily),2.04%
+Task 3: VaR Exceptions / N,96 / 6060
+Task 3: Exception Rate vs Expected,1.58% vs 1.00%
+Task 3: Kupiec POF p-value,2.53e-05
+Task 3: Christoffersen Independence p-value,2.56e-07
+Task 3: Conditional Coverage p-value,2.41e-10
+Task 3: Worst 250-day Window (Basel),12 (Red)
+Task 3: Mean 99% ES (daily),1.99%
+"Task 3b: Filtered HS (1,000d) Exceptions",59 / 5060
+"Task 3b: Filtered HS (1,000d) CC p-value",0.2186
+Task 3c: 97.5% ES Test p (HS / FHS),0.0062 / 0.1806

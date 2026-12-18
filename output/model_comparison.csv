@@ -1,0 +1,5 @@
+Model,N,Exceptions,Rate,Kupiec p,Christoffersen p,CC p,Worst 250d window,Mean VaR
+HS (252d),5060,84,1.66%,1.63e-05,9.33e-07,5.51e-10,12,1.57%
+EWMA-normal,5060,108,2.13%,1.86e-12,0.0025,1.73e-13,10,1.33%
+Filtered HS (252d),5060,71,1.40%,0.0066,0.0989,0.0064,8,1.67%
+"Filtered HS (1,000d)",5060,59,1.17%,0.2475,0.1918,0.2186,8,1.65%
