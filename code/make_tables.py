@@ -5,7 +5,6 @@ Outputs: output/summary_stats.csv and output/key_results.csv
 
 import sys
 from pathlib import Path
-import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -56,16 +55,16 @@ def build_summary_stats() -> None:
 
 def build_key_results() -> None:
     """Compile key findings from Tasks 1, 2, and 3 into one summary table."""
-    ewma = pd.read_csv(config.OUTPUT / "ewma_vol.csv", parse_dates=["Date"])
+    rm = pd.read_csv(config.OUTPUT / "riskmetrics_vol.csv", parse_dates=["Date"])
     corr = pd.read_csv(config.OUTPUT / "rolling_corr.csv", parse_dates=["Date"])
     var_es = pd.read_csv(config.OUTPUT / "var_es.csv", parse_dates=["Date"])
     backtest = pd.read_csv(config.OUTPUT / "backtest_summary.csv")
 
-    # Task 1 metrics
-    peak_idx = ewma["ewma_vol_ann"].idxmax()
-    mean_vol = ewma["ewma_vol_ann"].mean()
-    peak_vol = ewma.loc[peak_idx, "ewma_vol_ann"]
-    peak_date = ewma.loc[peak_idx, "Date"].date()
+    # Task 1 metrics (RiskMetrics)
+    peak_idx = rm["riskmetrics_vol_ann"].idxmax()
+    mean_vol = rm["riskmetrics_vol_ann"].mean()
+    peak_vol = rm.loc[peak_idx, "riskmetrics_vol_ann"]
+    peak_date = rm.loc[peak_idx, "Date"].date()
 
     # Task 2 metrics
     valid_corr = corr.dropna(subset=["rolling_corr_252"])
@@ -77,7 +76,7 @@ def build_key_results() -> None:
     mean_es = var_es["hs_es_99"].dropna().mean()
 
     rows = [
-        ("Task 1: EWMA Lambda", config.EWMA_LAMBDA),
+        ("Task 1: RiskMetrics Lambda", config.RISKMETRICS_LAMBDA),
         ("Task 1: Mean Annualised Volatility", f"{mean_vol:.2%}"),
         ("Task 1: Peak Annualised Volatility", f"{peak_vol:.2%} ({peak_date})"),
         ("Task 2: Window Length (days)", config.ROLLING_WINDOW),
@@ -102,7 +101,7 @@ def build_key_results() -> None:
 def check_figures() -> None:
     """Verify that all required report figures exist and are non-empty."""
     expected = [
-        "task1_ewma_vol.png",
+        "task1_riskmetrics_vol.png",
         "task2_rolling_corr.png",
         "task3_var_es.png",
     ]
