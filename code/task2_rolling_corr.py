@@ -1,5 +1,11 @@
 """
-Task 2: 252-day rolling correlation between FTSE 100 returns and 10y gilt yield changes.
+Task 2: 252-day rolling correlation between FTSE 100 returns and 10y gilt returns.
+
+The gilt return is approximated from the yield change with the duration rule
+(gilt_ret = -D * dy), so the correlation has the usual price-on-price reading:
+  negative -> gilts rise when equities fall (gilts hedge equities)
+  positive -> stocks and gilts fall together (diversification weakens)
+
 Outputs: output/rolling_corr.csv and figures/task2_rolling_corr.png
 """
 
@@ -15,19 +21,23 @@ import config
 
 
 def compute_rolling_corr(df: pd.DataFrame) -> pd.DataFrame:
-    """Compute 252-day rolling correlation between equity returns and yield changes."""
+    """Compute the 252-day rolling correlation between equity and gilt returns."""
     out = df.copy()
-    # Require full 252 observations before computing correlation
+
+    # Bond prices move opposite to yields: gilt return = -duration * yield change
+    out["gilt_ret"] = -config.BOND_DURATION * out["gilt_dy"]
+
+    # Require a full 252 observations before computing the correlation
     out["rolling_corr_252"] = (
         out["ftse_ret"]
         .rolling(window=config.ROLLING_WINDOW, min_periods=config.ROLLING_WINDOW)
-        .corr(out["gilt_dy"])
+        .corr(out["gilt_ret"])
     )
     return out
 
 
 def plot_rolling_corr(df: pd.DataFrame) -> None:
-    """Plot 252-day rolling correlation with zero line and crisis shading."""
+    """Plot the 252-day rolling correlation with a zero line and crisis shading."""
     fig, ax = plt.subplots(figsize=(10, 4.5))
 
     ax.plot(
@@ -35,7 +45,7 @@ def plot_rolling_corr(df: pd.DataFrame) -> None:
         df["rolling_corr_252"],
         color="tab:blue",
         linewidth=1.1,
-        label="252-day Rolling Correlation",
+        label="252-day rolling correlation",
     )
     ax.axhline(0.0, color="black", linestyle="--", linewidth=0.9)
 
@@ -54,7 +64,13 @@ def plot_rolling_corr(df: pd.DataFrame) -> None:
             label=label,
         )
 
-    ax.set_title("252-Day Rolling Correlation: FTSE 100 Returns vs 10y Gilt Yield Changes")
+    # Reading guide for the sign
+    ax.text(0.01, 0.04, "Below 0: gilts hedge equities", transform=ax.transAxes,
+            fontsize=9, color="dimgray")
+    ax.text(0.01, 0.92, "Above 0: stocks and gilts fall together", transform=ax.transAxes,
+            fontsize=9, color="dimgray")
+
+    ax.set_title("252-Day Rolling Correlation: FTSE 100 Returns vs 10y Gilt Returns")
     ax.set_xlabel("Date")
     ax.set_ylabel("Correlation")
     ax.set_ylim(-1.0, 1.0)
@@ -73,7 +89,7 @@ def main() -> None:
 
     # Save numerical output
     config.OUTPUT.mkdir(parents=True, exist_ok=True)
-    out_cols = ["Date", "ftse_ret", "gilt_dy", "rolling_corr_252"]
+    out_cols = ["Date", "ftse_ret", "gilt_dy", "gilt_ret", "rolling_corr_252"]
     df[out_cols].to_csv(config.OUTPUT / "rolling_corr.csv", index=False)
 
     # Generate plot
@@ -84,14 +100,14 @@ def main() -> None:
     min_idx = valid["rolling_corr_252"].idxmin()
     max_idx = valid["rolling_corr_252"].idxmax()
 
-    print("=== Task 2: Rolling Correlation Summary ===")
+    print("=== Task 2: Rolling Correlation Summary (equity vs gilt returns) ===")
     print(f"Window length             : {config.ROLLING_WINDOW} trading days")
     print(f"Valid observations        : {len(valid)}")
     print(f"Mean correlation          : {valid['rolling_corr_252'].mean():.4f}")
     print(f"Min correlation           : {valid.loc[min_idx, 'rolling_corr_252']:.4f} "
-          f"on {valid.loc[min_idx, 'Date'].date()}")
+          f"on {valid.loc[min_idx, 'Date'].date()}  (strongest hedge)")
     print(f"Max correlation           : {valid.loc[max_idx, 'rolling_corr_252']:.4f} "
-          f"on {valid.loc[max_idx, 'Date'].date()}")
+          f"on {valid.loc[max_idx, 'Date'].date()}  (weakest diversification)")
     print("Saved CSV                 : output/rolling_corr.csv")
     print("Saved Figure              : figures/task2_rolling_corr.png")
 
