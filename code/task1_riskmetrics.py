@@ -1,6 +1,6 @@
 """
-Task 1: Estimate conditional volatility of FTSE 100 returns using EWMA (lambda = 0.94).
-Outputs: output/ewma_vol.csv and figures/task1_ewma_vol.png
+Task 1: Estimate conditional volatility of FTSE 100 returns using RiskMetrics (lambda = 0.94).
+Outputs: output/riskmetrics_vol.csv and figures/task1_riskmetrics_vol.png
 """
 
 import sys
@@ -15,12 +15,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config
 
 
-def compute_ewma_vol(df: pd.DataFrame, lam: float) -> pd.DataFrame:
-    """Apply EWMA variance recursion to daily FTSE 100 log returns."""
+def compute_riskmetrics_vol(df: pd.DataFrame, lam: float) -> pd.DataFrame:
+    """Apply RiskMetrics variance recursion to daily FTSE 100 log returns."""
     r = df["ftse_ret"].to_numpy()
     n = len(r)
 
-    # EWMA variance: var[t] = lam * var[t-1] + (1 - lam) * r[t-1]^2
+    # RiskMetrics variance: var[t] = lam * var[t-1] + (1 - lam) * r[t-1]^2
     # Initialised at r[0]^2 so day t uses only information through t-1.
     var = np.empty(n)
     var[0] = r[0] ** 2
@@ -28,23 +28,23 @@ def compute_ewma_vol(df: pd.DataFrame, lam: float) -> pd.DataFrame:
         var[t] = lam * var[t - 1] + (1.0 - lam) * (r[t - 1] ** 2)
 
     out = df.copy()
-    out["ewma_var"] = var
-    out["ewma_vol"] = np.sqrt(var)
+    out["riskmetrics_var"] = var
+    out["riskmetrics_vol"] = np.sqrt(var)
     # Annualised volatility (252 trading days)
-    out["ewma_vol_ann"] = out["ewma_vol"] * np.sqrt(252)
+    out["riskmetrics_vol_ann"] = out["riskmetrics_vol"] * np.sqrt(252)
     return out
 
 
-def plot_ewma_vol(df: pd.DataFrame) -> None:
-    """Plot annualised EWMA volatility with crisis markers."""
+def plot_riskmetrics_vol(df: pd.DataFrame) -> None:
+    """Plot annualised RiskMetrics volatility with crisis markers."""
     fig, ax = plt.subplots(figsize=(10, 4.5))
 
     ax.plot(
         df["Date"],
-        df["ewma_vol_ann"] * 100,
+        df["riskmetrics_vol_ann"] * 100,
         color="tab:blue",
         linewidth=1.1,
-        label="EWMA Volatility (annualised, %)",
+        label="RiskMetrics Volatility (annualised, %)",
     )
 
     # Shade key UK stress episodes
@@ -62,7 +62,7 @@ def plot_ewma_vol(df: pd.DataFrame) -> None:
             label=label,
         )
 
-    ax.set_title("FTSE 100 EWMA Conditional Volatility (λ = 0.94)")
+    ax.set_title("FTSE 100 RiskMetrics Conditional Volatility (λ = 0.94)")
     ax.set_xlabel("Date")
     ax.set_ylabel("Annualised Volatility (%)")
     ax.grid(True, linestyle="--", alpha=0.5)
@@ -70,31 +70,31 @@ def plot_ewma_vol(df: pd.DataFrame) -> None:
     fig.tight_layout()
 
     config.FIGURES.mkdir(parents=True, exist_ok=True)
-    fig.savefig(config.FIGURES / "task1_ewma_vol.png", dpi=300)
+    fig.savefig(config.FIGURES / "task1_riskmetrics_vol.png", dpi=300)
     plt.close(fig)
 
 
 def main() -> None:
     df = pd.read_csv(config.PROCESSED_FILE, parse_dates=["Date"])
-    df = compute_ewma_vol(df, config.EWMA_LAMBDA)
+    df = compute_riskmetrics_vol(df, config.RISKMETRICS_LAMBDA)
 
     # Save numerical output
     config.OUTPUT.mkdir(parents=True, exist_ok=True)
-    out_cols = ["Date", "ftse_ret", "ewma_var", "ewma_vol", "ewma_vol_ann"]
-    df[out_cols].to_csv(config.OUTPUT / "ewma_vol.csv", index=False)
+    out_cols = ["Date", "ftse_ret", "riskmetrics_var", "riskmetrics_vol", "riskmetrics_vol_ann"]
+    df[out_cols].to_csv(config.OUTPUT / "riskmetrics_vol.csv", index=False)
 
     # Generate plot
-    plot_ewma_vol(df)
+    plot_riskmetrics_vol(df)
 
     # Print summary for report
-    peak_idx = df["ewma_vol_ann"].idxmax()
-    print("=== Task 1: EWMA Volatility Summary ===")
-    print(f"Lambda                    : {config.EWMA_LAMBDA}")
-    print(f"Mean annualised vol       : {df['ewma_vol_ann'].mean() * 100:.2f}%")
-    print(f"Peak annualised vol       : {df.loc[peak_idx, 'ewma_vol_ann'] * 100:.2f}% "
+    peak_idx = df["riskmetrics_vol_ann"].idxmax()
+    print("=== Task 1: RiskMetrics Volatility Summary ===")
+    print(f"Lambda                    : {config.RISKMETRICS_LAMBDA}")
+    print(f"Mean annualised vol       : {df['riskmetrics_vol_ann'].mean() * 100:.2f}%")
+    print(f"Peak annualised vol       : {df.loc[peak_idx, 'riskmetrics_vol_ann'] * 100:.2f}% "
           f"on {df.loc[peak_idx, 'Date'].date()}")
-    print(f"Saved CSV                 : output/ewma_vol.csv")
-    print(f"Saved Figure              : figures/task1_ewma_vol.png")
+    print("Saved CSV                 : output/riskmetrics_vol.csv")
+    print("Saved Figure              : figures/task1_riskmetrics_vol.png")
 
 
 if __name__ == "__main__":
