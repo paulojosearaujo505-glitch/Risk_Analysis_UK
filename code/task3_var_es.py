@@ -1,6 +1,7 @@
 """
 Task 3: 1-day 99% Historical Simulation VaR, ES, and backtesting
 for a 60/40 FTSE 100 + 10y gilt portfolio.
+The portfolio return (port_ret) is built once in prepare_data.py from simple returns.
 Outputs: output/var_es.csv, output/backtest_summary.csv, figures/task3_var_es.png
 """
 
@@ -15,18 +16,6 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config
-
-
-def compute_portfolio_returns(df: pd.DataFrame) -> pd.DataFrame:
-    """Construct daily 60/40 equity + gilt portfolio return using duration approximation."""
-    out = df.copy()
-    # Gilt return approx = - modified duration * change in yield
-    out["gilt_ret"] = -config.BOND_DURATION * out["gilt_dy"]
-    out["port_ret"] = (
-        config.EQ_WEIGHT * out["ftse_ret"]
-        + config.BOND_WEIGHT * out["gilt_ret"]
-    )
-    return out
 
 
 def compute_hs_var_es(df: pd.DataFrame) -> pd.DataFrame:
@@ -135,12 +124,11 @@ def plot_var_es(valid: pd.DataFrame) -> None:
 
 def main() -> None:
     df = pd.read_csv(config.PROCESSED_FILE, parse_dates=["Date"])
-    df = compute_portfolio_returns(df)
     df = compute_hs_var_es(df)
 
     # Save daily VaR/ES series
     config.OUTPUT.mkdir(parents=True, exist_ok=True)
-    out_cols = ["Date", "ftse_ret", "gilt_ret", "port_ret", "hs_var_99", "hs_es_99"]
+    out_cols = ["Date", "ftse_simple_ret", "gilt_ret", "port_ret", "hs_var_99", "hs_es_99"]
     df[out_cols].to_csv(config.OUTPUT / "var_es.csv", index=False)
 
     # Backtest
