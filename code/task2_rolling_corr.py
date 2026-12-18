@@ -2,16 +2,20 @@
 Task 2: 252-day rolling correlation between FTSE 100 returns and 10y gilt returns.
 
 The gilt return (gilt_ret) is built once in prepare_data.py from the yield change
-with the duration rule (gilt_ret = -D * dy), so the correlation has the usual
+(carry - duration * dy + 0.5 * convexity * dy^2), so the correlation has the usual
 price-on-price reading:
   negative -> gilts rise when equities fall (gilts hedge equities)
   positive -> stocks and gilts fall together (diversification weakens)
+
+The shaded band is a 95% confidence interval from the Fisher z-transform:
+  z = atanh(rho), standard error = 1 / sqrt(n - 3), band = tanh(z +/- 1.96 * se)
 
 Outputs: output/rolling_corr.csv and figures/task2_rolling_corr.png
 """
 
 import sys
 from pathlib import Path
+import numpy as np
 import pandas as pd
 import matplotlib
 matplotlib.use("Agg")  # Headless backend
@@ -22,15 +26,22 @@ import config
 
 
 def compute_rolling_corr(df: pd.DataFrame) -> pd.DataFrame:
-    """Compute the 252-day rolling correlation between equity and gilt returns."""
+    """Rolling 252-day correlation of equity and gilt returns, with a 95% confidence band."""
     out = df.copy()
+    n = config.ROLLING_WINDOW
 
     # Require a full 252 observations before computing the correlation
     out["rolling_corr_252"] = (
         out["ftse_ret"]
-        .rolling(window=config.ROLLING_WINDOW, min_periods=config.ROLLING_WINDOW)
+        .rolling(window=n, min_periods=n)
         .corr(out["gilt_ret"])
     )
+
+    # Fisher z-transform: correlations become roughly normal with standard error 1 / sqrt(n - 3)
+    z = np.arctanh(out["rolling_corr_252"])
+    se = 1.0 / np.sqrt(n - 3)
+    out["corr_lo95"] = np.tanh(z - 1.96 * se)
+    out["corr_hi95"] = np.tanh(z + 1.96 * se)
     return out
 
 
@@ -45,35 +56,26 @@ def plot_rolling_corr(df: pd.DataFrame) -> None:
         linewidth=1.1,
         label="252-day rolling correlation",
     )
+    ax.fill_between(df["Date"], df["corr_lo95"], df["corr_hi95"], color="tab:blue", alpha=0.2,
+                    linewidth=0, label="95% confidence band")
     ax.axhline(0.0, color="black", linestyle="--", linewidth=0.9)
 
     # Shade key UK stress periods
-    episodes = [
-        ("2008-09-01", "2009-03-31", "GFC", "tab:red"),
-        ("2020-02-20", "2020-04-30", "COVID", "tab:orange"),
-        ("2022-09-01", "2022-10-31", "Gilt crisis", "tab:purple"),
-    ]
-    for start, end, label, color in episodes:
-        ax.axvspan(
-            pd.Timestamp(start),
-            pd.Timestamp(end),
-            color=color,
-            alpha=0.15,
-            label=label,
-        )
+    for start, end, label, color in config.STRESS_EPISODES:
+        ax.axvspan(pd.Timestamp(start), pd.Timestamp(end), color=color, alpha=0.15, label=label)
 
     # Reading guide for the sign
     ax.text(0.01, 0.04, "Below 0: gilts hedge equities", transform=ax.transAxes,
-            fontsize=9, color="dimgray")
+            fontsize=config.LEGEND_FONTSIZE, color="dimgray")
     ax.text(0.01, 0.92, "Above 0: stocks and gilts fall together", transform=ax.transAxes,
-            fontsize=9, color="dimgray")
+            fontsize=config.LEGEND_FONTSIZE, color="dimgray")
 
     ax.set_title("252-Day Rolling Correlation: FTSE 100 Returns vs 10y Gilt Returns")
     ax.set_xlabel("Date")
     ax.set_ylabel("Correlation")
     ax.set_ylim(-1.0, 1.0)
     ax.grid(True, linestyle="--", alpha=0.5)
-    ax.legend(loc="upper right", fontsize=8)
+    ax.legend(loc="upper right", ncol=3, fontsize=config.LEGEND_FONTSIZE)
     fig.tight_layout()
 
     config.FIGURES.mkdir(parents=True, exist_ok=True)
@@ -87,7 +89,7 @@ def main() -> None:
 
     # Save numerical output
     config.OUTPUT.mkdir(parents=True, exist_ok=True)
-    out_cols = ["Date", "ftse_ret", "gilt_dy", "gilt_ret", "rolling_corr_252"]
+    out_cols = ["Date", "ftse_ret", "gilt_dy", "gilt_ret", "rolling_corr_252", "corr_lo95", "corr_hi95"]
     df[out_cols].to_csv(config.OUTPUT / "rolling_corr.csv", index=False)
 
     # Generate plot
