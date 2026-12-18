@@ -1,6 +1,18 @@
-pandas
+# Core analysis
 numpy
-matplotlib
-yfinance
-statsmodels
+pandas
 scipy
+statsmodels
+arch
+matplotlib
+
+# Data download
+yfinance
+requests
+
+# PDF report
+markdown
+weasyprint
+
+# Pin: on Python 3.13+, statsmodels -> formulaic lets pip pick a wrapt pre-release
+wrapt>=1.17,<2.6
