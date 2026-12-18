@@ -1,8 +1,9 @@
 """
 Task 2: 252-day rolling correlation between FTSE 100 returns and 10y gilt returns.
 
-The gilt return is approximated from the yield change with the duration rule
-(gilt_ret = -D * dy), so the correlation has the usual price-on-price reading:
+The gilt return (gilt_ret) is built once in prepare_data.py from the yield change
+with the duration rule (gilt_ret = -D * dy), so the correlation has the usual
+price-on-price reading:
   negative -> gilts rise when equities fall (gilts hedge equities)
   positive -> stocks and gilts fall together (diversification weakens)
 
@@ -23,9 +24,6 @@ import config
 def compute_rolling_corr(df: pd.DataFrame) -> pd.DataFrame:
     """Compute the 252-day rolling correlation between equity and gilt returns."""
     out = df.copy()
-
-    # Bond prices move opposite to yields: gilt return = -duration * yield change
-    out["gilt_ret"] = -config.BOND_DURATION * out["gilt_dy"]
 
     # Require a full 252 observations before computing the correlation
     out["rolling_corr_252"] = (
