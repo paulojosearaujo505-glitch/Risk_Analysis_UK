@@ -3,7 +3,7 @@
 **BECO7010 Financial Econometrics — course project**  
 Paulo Jose Araujo, University of Macau
 
-Volatility, stock–bond correlation and tail risk in UK markets, using daily FTSE 100 and 10-year gilt data. The full write-up is in [`draft/report.pdf`](draft/report.pdf).
+Volatility, stock–bond correlation and tail risk in UK markets, using daily FTSE 100 and 10-year gilt data.
 
 ## Main findings
 
