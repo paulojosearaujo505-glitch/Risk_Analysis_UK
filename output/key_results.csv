@@ -1,5 +1,5 @@
 Metric,Value
-Task 1: EWMA Lambda,0.94
+Task 1: RiskMetrics Lambda,0.94
 Task 1: Mean Annualised Volatility,16.00%
 Task 1: Peak Annualised Volatility,72.80% (2008-10-21)
 Task 2: Window Length (days),252
