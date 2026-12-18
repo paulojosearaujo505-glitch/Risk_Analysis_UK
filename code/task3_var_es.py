@@ -1,8 +1,18 @@
 """
 Task 3: 1-day 99% Historical Simulation VaR, ES, and backtesting
 for a 60/40 FTSE 100 + 10y gilt portfolio.
+
 The portfolio return (port_ret) is built once in prepare_data.py from simple returns.
-Outputs: output/var_es.csv, output/backtest_summary.csv, figures/task3_var_es.png
+
+Backtests reported:
+  - Kupiec unconditional coverage (LR_uc): is the exception rate right?
+  - Christoffersen independence (LR_ind): do exceptions cluster?
+  - Joint conditional coverage (LR_cc = LR_uc + LR_ind): both at once
+  - Basel traffic light: exceptions in each rolling 250-day window
+  - Exceptions by calendar year
+
+Outputs: output/var_es.csv, output/backtest_summary.csv,
+         output/exceptions_by_year.csv, figures/task3_var_es.png
 """
 
 import sys
@@ -16,6 +26,27 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config
+
+# Basel traffic light for a 99% VaR over 250 days: green 0-4, yellow 5-9, red 10+
+BASEL_WINDOW = 250
+BASEL_YELLOW = 5
+BASEL_RED = 10
+
+
+def format_pvalue(p: float) -> str:
+    """Show small p-values in scientific notation instead of rounding them to 0.0000."""
+    if np.isnan(p):
+        return "n/a"
+    return f"{p:.2e}" if p < 0.001 else f"{p:.4f}"
+
+
+def basel_zone(count: int) -> str:
+    """Basel traffic-light zone for a number of exceptions in a 250-day window."""
+    if count >= BASEL_RED:
+        return "Red"
+    if count >= BASEL_YELLOW:
+        return "Yellow"
+    return "Green"
 
 
 def compute_hs_var_es(df: pd.DataFrame) -> pd.DataFrame:
@@ -42,7 +73,7 @@ def compute_hs_var_es(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def run_backtests(df: pd.DataFrame) -> dict:
-    """Compute exception counts, Kupiec POF, and Christoffersen independence tests."""
+    """Kupiec, Christoffersen and joint conditional-coverage tests, plus Basel and yearly counts."""
     valid = df.dropna(subset=["hs_var_99"]).copy()
     valid["exception"] = (valid["port_ret"] < -valid["hs_var_99"]).astype(int)
 
@@ -51,17 +82,17 @@ def run_backtests(df: pd.DataFrame) -> dict:
     p = 1.0 - config.VAR_LEVEL
     p_hat = x / N
 
-    # Kupiec unconditional coverage test
+    # Kupiec unconditional coverage test (chi-square, 1 df)
     if x == 0 or x == N:
         lr_uc = np.nan
-        p_uc = np.nan
     else:
         ll_null = (N - x) * np.log(1 - p) + x * np.log(p)
         ll_alt = (N - x) * np.log(1 - p_hat) + x * np.log(p_hat)
         lr_uc = -2.0 * (ll_null - ll_alt)
-        p_uc = 1.0 - chi2.cdf(lr_uc, df=1)
+    # chi2.sf gives the upper tail directly, which stays accurate for very small p-values
+    p_uc = chi2.sf(lr_uc, df=1) if not np.isnan(lr_uc) else np.nan
 
-    # Christoffersen independence test
+    # Christoffersen independence test (chi-square, 1 df)
     exc = valid["exception"].to_numpy()
     n00 = int(np.sum((exc[:-1] == 0) & (exc[1:] == 0)))
     n01 = int(np.sum((exc[:-1] == 0) & (exc[1:] == 1)))
@@ -81,7 +112,26 @@ def run_backtests(df: pd.DataFrame) -> dict:
         + n10 * safe_log(1 - pi1) + n11 * safe_log(pi1)
     )
     lr_ind = -2.0 * (ll_ind_null - ll_ind_alt)
-    p_ind = 1.0 - chi2.cdf(lr_ind, df=1) if lr_ind >= 0 else np.nan
+    p_ind = chi2.sf(lr_ind, df=1) if lr_ind >= 0 else np.nan
+
+    # Joint conditional coverage test: LR_cc = LR_uc + LR_ind (chi-square, 2 df)
+    lr_cc = lr_uc + lr_ind
+    p_cc = chi2.sf(lr_cc, df=2) if not np.isnan(lr_cc) else np.nan
+
+    # Basel traffic light: exceptions in every rolling 250-day window
+    valid["exc_250d"] = valid["exception"].rolling(BASEL_WINDOW, min_periods=BASEL_WINDOW).sum()
+    windows = valid["exc_250d"].dropna().astype(int)
+    worst_idx = windows.idxmax()
+    zones = windows.apply(basel_zone)
+    zone_share = zones.value_counts(normalize=True).reindex(["Green", "Yellow", "Red"], fill_value=0.0)
+
+    # Exceptions by calendar year
+    by_year = (
+        valid.groupby(valid["Date"].dt.year)["exception"]
+        .agg(days="count", exceptions="sum")
+        .rename_axis("year")
+        .reset_index()
+    )
 
     return {
         "N": N,
@@ -92,6 +142,12 @@ def run_backtests(df: pd.DataFrame) -> dict:
         "kupiec_pvalue": p_uc,
         "christoffersen_lr": lr_ind,
         "christoffersen_pvalue": p_ind,
+        "cc_lr": lr_cc,
+        "cc_pvalue": p_cc,
+        "basel_max": int(windows.max()),
+        "basel_max_end": valid.loc[worst_idx, "Date"].date(),
+        "basel_zone_share": zone_share,
+        "by_year": by_year,
         "valid_df": valid,
     }
 
@@ -134,11 +190,12 @@ def main() -> None:
     # Backtest
     res = run_backtests(df)
     valid = res["valid_df"]
+    share = res["basel_zone_share"]
 
     summary = pd.DataFrame({
         "metric": [
             "Portfolio weights",
-            "Gilt duration proxy",
+            "Gilt return model",
             "Window (days)",
             "VaR confidence",
             "Out-of-sample days (N)",
@@ -149,37 +206,59 @@ def main() -> None:
             "Kupiec p-value",
             "Christoffersen LR (ind)",
             "Christoffersen p-value",
+            "Conditional coverage LR (cc)",
+            "Conditional coverage p-value",
+            "Max exceptions in any 250-day window",
+            "Worst 250-day window ends",
+            "Basel zone (worst window)",
+            "Share of 250-day windows Green/Yellow/Red",
             "Mean ES 99% (daily)",
         ],
         "value": [
             f"{config.EQ_WEIGHT:.0%} Equity / {config.BOND_WEIGHT:.0%} Gilt",
-            config.BOND_DURATION,
+            "Carry + yield-dependent duration + convexity",
             config.ROLLING_WINDOW,
             config.VAR_LEVEL,
             res["N"],
             res["exceptions"],
             round(res["exception_rate"], 5),
-            res["expected_rate"],
-            round(res["kupiec_lr"], 4) if not np.isnan(res["kupiec_lr"]) else np.nan,
-            round(res["kupiec_pvalue"], 4) if not np.isnan(res["kupiec_pvalue"]) else np.nan,
+            round(res["expected_rate"], 4),
+            round(res["kupiec_lr"], 4),
+            format_pvalue(res["kupiec_pvalue"]),
             round(res["christoffersen_lr"], 4),
-            round(res["christoffersen_pvalue"], 4) if not np.isnan(res["christoffersen_pvalue"]) else np.nan,
+            format_pvalue(res["christoffersen_pvalue"]),
+            round(res["cc_lr"], 4),
+            format_pvalue(res["cc_pvalue"]),
+            res["basel_max"],
+            res["basel_max_end"],
+            basel_zone(res["basel_max"]),
+            f"{share['Green']:.0%} / {share['Yellow']:.0%} / {share['Red']:.0%}",
             round(float(valid["hs_es_99"].mean()), 5),
         ],
     })
     summary.to_csv(config.OUTPUT / "backtest_summary.csv", index=False)
+    res["by_year"].to_csv(config.OUTPUT / "exceptions_by_year.csv", index=False)
 
     plot_var_es(valid)
 
+    top_years = res["by_year"].sort_values("exceptions", ascending=False).head(3)
+    top_text = ", ".join(f"{int(r.year)}: {int(r.exceptions)}" for r in top_years.itertuples())
+
     print("=== Task 3: HS VaR & ES Summary ===")
-    print(f"Portfolio                 : {config.EQ_WEIGHT:.0%} Equity / {config.BOND_WEIGHT:.0%} Gilt (D={config.BOND_DURATION})")
+    print(f"Portfolio                 : {config.EQ_WEIGHT:.0%} Equity / {config.BOND_WEIGHT:.0%} Gilt")
     print(f"Out-of-sample days (N)    : {res['N']}")
     print(f"VaR exceptions (x)        : {res['exceptions']} ({res['exception_rate']:.2%} vs expected {res['expected_rate']:.2%})")
-    print(f"Kupiec POF test           : LR={res['kupiec_lr']:.4f}, p={res['kupiec_pvalue']:.4f}")
-    print(f"Christoffersen ind test   : LR={res['christoffersen_lr']:.4f}, p={res['christoffersen_pvalue']:.4f}")
+    print(f"Kupiec POF test           : LR={res['kupiec_lr']:.4f}, p={format_pvalue(res['kupiec_pvalue'])}")
+    print(f"Christoffersen ind test   : LR={res['christoffersen_lr']:.4f}, p={format_pvalue(res['christoffersen_pvalue'])}")
+    print(f"Conditional coverage test : LR={res['cc_lr']:.4f}, p={format_pvalue(res['cc_pvalue'])}")
+    print(f"Basel worst 250-day window: {res['basel_max']} exceptions, ending {res['basel_max_end']} "
+          f"({basel_zone(res['basel_max'])} zone)")
+    print(f"Windows Green/Yellow/Red  : {share['Green']:.0%} / {share['Yellow']:.0%} / {share['Red']:.0%}")
+    print(f"Most exceptions by year   : {top_text}")
     print(f"Mean ES 99% (daily)       : {valid['hs_es_99'].mean():.5f}")
     print("Saved CSV                 : output/var_es.csv")
     print("Saved Summary             : output/backtest_summary.csv")
+    print("Saved By-year             : output/exceptions_by_year.csv")
     print("Saved Figure              : figures/task3_var_es.png")
 
 
