@@ -153,13 +153,15 @@ def run_backtests(df: pd.DataFrame) -> dict:
 
 
 def plot_var_es(valid: pd.DataFrame) -> None:
-    """Plot portfolio returns, negative VaR threshold, and exception dates."""
-    fig, ax = plt.subplots(figsize=(10, 4.5))
+    """Plot portfolio returns, the 99% VaR and ES thresholds, and exception dates."""
+    fig, ax = plt.subplots(figsize=(10, 5))
 
-    ax.plot(valid["Date"], valid["port_ret"] * 100, color="tab:blue",
-            linewidth=0.8, label="Portfolio daily return (%)")
+    ax.plot(valid["Date"], valid["port_ret"] * 100, color="lightgray",
+            linewidth=0.6, label="Portfolio daily return (%)")
     ax.plot(valid["Date"], -valid["hs_var_99"] * 100, color="tab:red",
             linewidth=1.2, label="99% HS VaR threshold (%)")
+    ax.plot(valid["Date"], -valid["hs_es_99"] * 100, color="darkred", linestyle=":",
+            linewidth=1.2, label="99% HS ES (%)")
 
     exc = valid[valid["exception"] == 1]
     ax.scatter(exc["Date"], exc["port_ret"] * 100, color="black", s=14,
@@ -170,7 +172,8 @@ def plot_var_es(valid: pd.DataFrame) -> None:
     ax.set_xlabel("Date")
     ax.set_ylabel("Return / Loss (%)")
     ax.grid(True, linestyle="--", alpha=0.5)
-    ax.legend(loc="lower left", fontsize=8)
+    # Legend below the chart so it never covers exceptions
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=4, fontsize=config.LEGEND_FONTSIZE)
     fig.tight_layout()
 
     config.FIGURES.mkdir(parents=True, exist_ok=True)

@@ -19,7 +19,7 @@ def build_summary_stats() -> None:
     labels = {
         "ftse_ret": "FTSE 100 Log Price Return",
         "gilt_dy": "10y Gilt Yield Change",
-        "gilt_ret": "Gilt Return (Duration Proxy)",
+        "gilt_ret": "Gilt Return (Carry + Duration + Convexity)",
         "port_ret": "60/40 Portfolio Return (Simple)",
     }
 
@@ -53,12 +53,18 @@ def build_key_results() -> None:
     corr = pd.read_csv(config.OUTPUT / "rolling_corr.csv", parse_dates=["Date"])
     var_es = pd.read_csv(config.OUTPUT / "var_es.csv", parse_dates=["Date"])
     backtest = pd.read_csv(config.OUTPUT / "backtest_summary.csv")
+    vol_models = pd.read_csv(config.OUTPUT / "vol_model_comparison.csv")
+    var_models = pd.read_csv(config.OUTPUT / "model_comparison.csv").set_index("Model")
+    es_bt = pd.read_csv(config.OUTPUT / "es_backtest.csv").set_index("Model")
 
     # Task 1 metrics (RiskMetrics; burn-in days are NaN and skipped automatically)
     peak_idx = rm["riskmetrics_vol_ann"].idxmax()
     mean_vol = rm["riskmetrics_vol_ann"].mean()
     peak_vol = rm.loc[peak_idx, "riskmetrics_vol_ann"]
     peak_date = rm.loc[peak_idx, "Date"].date()
+    gilt_idx = rm["gilt_dy_vol_ann_bp"].idxmax()
+    best_vol = vol_models.loc[vol_models["QLIKE"].idxmin(), "Model"]
+    fhs = var_models.loc["Filtered HS (1,000d)"]
 
     # Task 2 metrics (correlation of equity returns with gilt returns)
     valid_corr = corr.dropna(subset=["rolling_corr_252"])
@@ -73,6 +79,8 @@ def build_key_results() -> None:
         ("Task 1: RiskMetrics Lambda", config.RISKMETRICS_LAMBDA),
         ("Task 1: Mean Annualised Volatility", f"{mean_vol:.2%}"),
         ("Task 1: Peak Annualised Volatility", f"{peak_vol:.2%} ({peak_date})"),
+        ("Task 1: Peak Gilt Yield Volatility", f"{rm.loc[gilt_idx, 'gilt_dy_vol_ann_bp']:.0f} bp ({rm.loc[gilt_idx, 'Date'].date()})"),
+        ("Task 1b: Best Volatility Model (QLIKE)", best_vol),
         ("Task 2: Window Length (days)", config.ROLLING_WINDOW),
         ("Task 2: Mean Rolling Correlation", f"{valid_corr['rolling_corr_252'].mean():.4f}"),
         ("Task 2: Min Rolling Correlation (strongest hedge)", f"{min_c['rolling_corr_252']:.4f} ({min_c['Date'].date()})"),
@@ -82,7 +90,12 @@ def build_key_results() -> None:
         ("Task 3: Exception Rate vs Expected", f"{float(bt_dict['Exception rate']):.2%} vs {float(bt_dict['Expected rate']):.2%}"),
         ("Task 3: Kupiec POF p-value", bt_dict["Kupiec p-value"]),
         ("Task 3: Christoffersen Independence p-value", bt_dict["Christoffersen p-value"]),
+        ("Task 3: Conditional Coverage p-value", bt_dict["Conditional coverage p-value"]),
+        ("Task 3: Worst 250-day Window (Basel)", f"{bt_dict['Max exceptions in any 250-day window']} ({bt_dict['Basel zone (worst window)']})"),
         ("Task 3: Mean 99% ES (daily)", f"{mean_es:.2%}"),
+        ("Task 3b: Filtered HS (1,000d) Exceptions", f"{fhs['Exceptions']} / {fhs['N']}"),
+        ("Task 3b: Filtered HS (1,000d) CC p-value", fhs["CC p"]),
+        ("Task 3c: 97.5% ES Test p (HS / FHS)", f"{es_bt.loc['HS (252d)', 'ES test p']} / {es_bt.loc['Filtered HS (1,000d)', 'ES test p']}"),
     ]
 
     key_df = pd.DataFrame(rows, columns=["Metric", "Value"])
@@ -98,6 +111,7 @@ def check_figures() -> None:
         "task1_riskmetrics_vol.png",
         "task2_rolling_corr.png",
         "task3_var_es.png",
+        "task3b_model_comparison.png",
     ]
     print("\n=== Figure Verification ===")
     for name in expected:

@@ -88,7 +88,7 @@ def plot_models(df: pd.DataFrame) -> None:
     ax.set_xlabel("Date")
     ax.set_ylabel("Return / Loss (%)")
     ax.grid(True, linestyle="--", alpha=0.5)
-    ax.legend(loc="lower left", fontsize=9)
+    ax.legend(loc="lower left", fontsize=config.LEGEND_FONTSIZE)
     fig.tight_layout()
     config.FIGURES.mkdir(parents=True, exist_ok=True)
     fig.savefig(config.FIGURES / "task3b_model_comparison.png", dpi=300)
