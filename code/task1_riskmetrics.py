@@ -1,5 +1,6 @@
 """
 Task 1: Estimate conditional volatility of FTSE 100 returns using RiskMetrics (lambda = 0.94).
+Volatility is reported after a one-year burn-in used to set the starting variance.
 Outputs: output/riskmetrics_vol.csv and figures/task1_riskmetrics_vol.png
 """
 
@@ -14,17 +15,27 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config
 
+# Days used only to initialise the variance (excluded from all reported statistics)
+BURN_IN = config.ROLLING_WINDOW
 
-def compute_riskmetrics_vol(df: pd.DataFrame, lam: float) -> pd.DataFrame:
-    """Apply RiskMetrics variance recursion to daily FTSE 100 log returns."""
+
+def compute_riskmetrics_vol(df: pd.DataFrame, lam: float, burn_in: int) -> pd.DataFrame:
+    """Apply the RiskMetrics variance recursion to daily FTSE 100 log returns.
+
+    The first `burn_in` days are used only to set the starting variance and are
+    left as NaN, so every reported value uses information through t-1 only.
+    """
     r = df["ftse_ret"].to_numpy()
     n = len(r)
 
-    # RiskMetrics variance: var[t] = lam * var[t-1] + (1 - lam) * r[t-1]^2
-    # Initialised at r[0]^2 so day t uses only information through t-1.
-    var = np.empty(n)
-    var[0] = r[0] ** 2
-    for t in range(1, n):
+    var = np.full(n, np.nan)
+
+    # Starting value: average squared return over the burn-in window (days 0 to burn_in - 1).
+    # It is assigned to day burn_in, so it only uses data from before that day.
+    var[burn_in] = np.mean(r[:burn_in] ** 2)
+
+    # RiskMetrics recursion: var[t] = lam * var[t-1] + (1 - lam) * r[t-1]^2
+    for t in range(burn_in + 1, n):
         var[t] = lam * var[t - 1] + (1.0 - lam) * (r[t - 1] ** 2)
 
     out = df.copy()
@@ -76,7 +87,7 @@ def plot_riskmetrics_vol(df: pd.DataFrame) -> None:
 
 def main() -> None:
     df = pd.read_csv(config.PROCESSED_FILE, parse_dates=["Date"])
-    df = compute_riskmetrics_vol(df, config.RISKMETRICS_LAMBDA)
+    df = compute_riskmetrics_vol(df, config.RISKMETRICS_LAMBDA, BURN_IN)
 
     # Save numerical output
     config.OUTPUT.mkdir(parents=True, exist_ok=True)
@@ -86,10 +97,13 @@ def main() -> None:
     # Generate plot
     plot_riskmetrics_vol(df)
 
-    # Print summary for report
+    # Print summary for report (burn-in days are NaN and skipped automatically)
     peak_idx = df["riskmetrics_vol_ann"].idxmax()
+    first_date = df.loc[df["riskmetrics_vol_ann"].first_valid_index(), "Date"].date()
     print("=== Task 1: RiskMetrics Volatility Summary ===")
     print(f"Lambda                    : {config.RISKMETRICS_LAMBDA}")
+    print(f"Burn-in (days excluded)   : {BURN_IN}")
+    print(f"First reported date       : {first_date}")
     print(f"Mean annualised vol       : {df['riskmetrics_vol_ann'].mean() * 100:.2f}%")
     print(f"Peak annualised vol       : {df.loc[peak_idx, 'riskmetrics_vol_ann'] * 100:.2f}% "
           f"on {df.loc[peak_idx, 'Date'].date()}")
