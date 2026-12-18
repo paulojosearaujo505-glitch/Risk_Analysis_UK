@@ -1,8 +1,14 @@
 """
 Clean, align and transform the raw UK equity and gilt data.
 
-Output: data/processed/uk_dataset.csv with daily FTSE 100 log returns
-and daily changes in the 10-year gilt yield.
+Output: data/processed/uk_dataset.csv with, for each trading day:
+  ftse_ret         FTSE 100 log return (used for volatility and correlation)
+  ftse_simple_ret  FTSE 100 simple return (used to build the portfolio)
+  gilt_dy          change in the 10-year gilt yield (decimal)
+  gilt_ret         gilt return from the duration rule, -D * dy (a simple return)
+  port_ret         60/40 portfolio simple return
+
+All return series are built here once, so every task uses the same definitions.
 
 Usage: python code/prepare_data.py
 """
@@ -48,17 +54,24 @@ def load_raw_data() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def align_and_transform(eq: pd.DataFrame, bd: pd.DataFrame) -> pd.DataFrame:
-    """Inner-join on trading dates and compute log returns and yield changes."""
+    """Inner-join on trading dates and build all return series."""
     # Keep only dates present in both datasets
     df = pd.merge(eq, bd, on="Date", how="inner").sort_values("Date").reset_index(drop=True)
 
-    # Daily log return for the FTSE 100
+    # FTSE 100 log return, and the matching simple return: exp(log return) - 1
     df["ftse_ret"] = np.log(df["ftse_close"] / df["ftse_close"].shift(1))
+    df["ftse_simple_ret"] = np.exp(df["ftse_ret"]) - 1.0
 
     # Daily change in the 10-year gilt yield (decimal)
     df["gilt_dy"] = df["gilt_yield"].diff()
 
-    # Drop the first row, where the return and the yield change are NaN
+    # Gilt return from the duration rule: bond prices move opposite to yields
+    df["gilt_ret"] = -config.BOND_DURATION * df["gilt_dy"]
+
+    # Portfolio return: weights only add up correctly across assets with simple returns
+    df["port_ret"] = config.EQ_WEIGHT * df["ftse_simple_ret"] + config.BOND_WEIGHT * df["gilt_ret"]
+
+    # Drop the first row, where the returns and the yield change are NaN
     df = df.dropna(subset=["ftse_ret", "gilt_dy"]).reset_index(drop=True)
 
     return df
