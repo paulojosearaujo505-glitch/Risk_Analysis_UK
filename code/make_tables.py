@@ -12,29 +12,22 @@ import config
 
 
 def build_summary_stats() -> None:
-    """Compute descriptive statistics for equity, gilt yield changes, gilt return, and portfolio."""
+    """Descriptive statistics for the return series built in prepare_data.py."""
     df = pd.read_csv(config.PROCESSED_FILE, parse_dates=["Date"])
 
-    # Construct gilt return and 60/40 portfolio return
-    df["gilt_ret"] = -config.BOND_DURATION * df["gilt_dy"]
-    df["port_ret"] = (
-        config.EQ_WEIGHT * df["ftse_ret"]
-        + config.BOND_WEIGHT * df["gilt_ret"]
-    )
-
-    cols = ["ftse_ret", "gilt_dy", "gilt_ret", "port_ret"]
+    # All series come straight from the processed dataset (nothing is rebuilt here)
     labels = {
-        "ftse_ret": "FTSE 100 Log Return",
+        "ftse_ret": "FTSE 100 Log Price Return",
         "gilt_dy": "10y Gilt Yield Change",
         "gilt_ret": "Gilt Return (Duration Proxy)",
-        "port_ret": "60/40 Portfolio Return",
+        "port_ret": "60/40 Portfolio Return (Simple)",
     }
 
     rows = []
-    for c in cols:
-        s = df[c].dropna()
+    for col, label in labels.items():
+        s = df[col].dropna()
         rows.append({
-            "Series": labels[c],
+            "Series": label,
             "N": len(s),
             "Mean": s.mean(),
             "Std Dev": s.std(),
@@ -42,7 +35,8 @@ def build_summary_stats() -> None:
             "Median": s.median(),
             "Max": s.max(),
             "Skewness": s.skew(),
-            "Kurtosis": s.kurtosis(),
+            # pandas .kurtosis() returns EXCESS kurtosis (a normal distribution gives 0, not 3)
+            "Excess Kurtosis": s.kurtosis(),
         })
 
     stats_df = pd.DataFrame(rows).round(6)
@@ -60,13 +54,13 @@ def build_key_results() -> None:
     var_es = pd.read_csv(config.OUTPUT / "var_es.csv", parse_dates=["Date"])
     backtest = pd.read_csv(config.OUTPUT / "backtest_summary.csv")
 
-    # Task 1 metrics (RiskMetrics)
+    # Task 1 metrics (RiskMetrics; burn-in days are NaN and skipped automatically)
     peak_idx = rm["riskmetrics_vol_ann"].idxmax()
     mean_vol = rm["riskmetrics_vol_ann"].mean()
     peak_vol = rm.loc[peak_idx, "riskmetrics_vol_ann"]
     peak_date = rm.loc[peak_idx, "Date"].date()
 
-    # Task 2 metrics
+    # Task 2 metrics (correlation of equity returns with gilt returns)
     valid_corr = corr.dropna(subset=["rolling_corr_252"])
     min_c = valid_corr.loc[valid_corr["rolling_corr_252"].idxmin()]
     max_c = valid_corr.loc[valid_corr["rolling_corr_252"].idxmax()]
@@ -81,8 +75,8 @@ def build_key_results() -> None:
         ("Task 1: Peak Annualised Volatility", f"{peak_vol:.2%} ({peak_date})"),
         ("Task 2: Window Length (days)", config.ROLLING_WINDOW),
         ("Task 2: Mean Rolling Correlation", f"{valid_corr['rolling_corr_252'].mean():.4f}"),
-        ("Task 2: Min Rolling Correlation", f"{min_c['rolling_corr_252']:.4f} ({min_c['Date'].date()})"),
-        ("Task 2: Max Rolling Correlation", f"{max_c['rolling_corr_252']:.4f} ({max_c['Date'].date()})"),
+        ("Task 2: Min Rolling Correlation (strongest hedge)", f"{min_c['rolling_corr_252']:.4f} ({min_c['Date'].date()})"),
+        ("Task 2: Max Rolling Correlation (weakest diversification)", f"{max_c['rolling_corr_252']:.4f} ({max_c['Date'].date()})"),
         ("Task 3: Portfolio Weights", f"{config.EQ_WEIGHT:.0%} Equity / {config.BOND_WEIGHT:.0%} Gilt"),
         ("Task 3: VaR Exceptions / N", f"{bt_dict['VaR exceptions (x)']} / {bt_dict['Out-of-sample days (N)']}"),
         ("Task 3: Exception Rate vs Expected", f"{float(bt_dict['Exception rate']):.2%} vs {float(bt_dict['Expected rate']):.2%}"),
