@@ -21,9 +21,9 @@ def main() -> None:
     # Summary statistics for returns and yield changes
     stats = df[["ftse_ret", "gilt_dy"]].describe().T
     stats["skew"] = df[["ftse_ret", "gilt_dy"]].skew()
-    stats["kurtosis"] = df[["ftse_ret", "gilt_dy"]].kurtosis()
+    stats["excess kurtosis"] = df[["ftse_ret", "gilt_dy"]].kurtosis()
     print("--- Summary Statistics ---")
-    print(stats[["mean", "std", "min", "50%", "max", "skew", "kurtosis"]].to_string())
+    print(stats[["mean", "std", "min", "50%", "max", "skew", "excess kurtosis"]].to_string())
 
     # Extreme dates for FTSE returns and gilt yield changes
     print("\n--- 5 Largest FTSE 100 Daily Losses ---")

@@ -33,3 +33,13 @@ BOND_WEIGHT = 0.40        # 40% gilt
 BOND_MATURITY = 10        # Years to maturity of the benchmark gilt
 BOND_COUPON_FREQ = 2      # Gilts pay coupons twice a year
 TRADING_DAYS = 252        # Trading days per year (used for daily carry and annualising)
+
+# UK stress episodes shaded on the figures: (start, end, label, colour)
+STRESS_EPISODES = [
+    ("2008-09-01", "2009-03-31", "GFC", "tab:red"),
+    ("2020-02-20", "2020-04-30", "COVID", "tab:orange"),
+    ("2022-09-01", "2022-10-31", "Gilt crisis", "tab:purple"),
+]
+
+# Figure style
+LEGEND_FONTSIZE = 10
