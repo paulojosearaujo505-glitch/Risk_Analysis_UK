@@ -5,7 +5,9 @@ Output: data/processed/uk_dataset.csv with, for each trading day:
   ftse_ret         FTSE 100 log return (used for volatility and correlation)
   ftse_simple_ret  FTSE 100 simple return (used to build the portfolio)
   gilt_dy          change in the 10-year gilt yield (decimal)
-  gilt_ret         gilt return from the duration rule, -D * dy (a simple return)
+  gilt_dur         modified duration of a 10y par gilt at the previous day's yield
+  gilt_conv        convexity of a 10y par gilt at the previous day's yield
+  gilt_ret         gilt return = carry - duration * dy + 0.5 * convexity * dy^2 (simple return)
   port_ret         60/40 portfolio simple return
 
 All return series are built here once, so every task uses the same definitions.
@@ -53,6 +55,32 @@ def load_raw_data() -> tuple[pd.DataFrame, pd.DataFrame]:
     return eq, bd
 
 
+def par_bond_price(y: np.ndarray, coupon: np.ndarray) -> np.ndarray:
+    """Price (per 100 face value) of a bond with the given annual coupon rate and yield."""
+    f = config.BOND_COUPON_FREQ
+    n = config.BOND_MATURITY * f          # number of coupon payments
+    j = y / f                             # yield per coupon period
+    annuity = (1.0 - (1.0 + j) ** (-n)) / j
+    return 100.0 * (coupon / f) * annuity + 100.0 * (1.0 + j) ** (-n)
+
+
+def par_bond_duration_convexity(y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Modified duration and convexity of a par bond (coupon = yield), in years.
+
+    Both are measured by nudging the yield up and down by h and seeing how the price
+    moves, holding the coupon fixed:
+      duration  = -(P_up - P_down) / (2 * h * P)
+      convexity =  (P_up + P_down - 2 * P) / (h^2 * P)
+    """
+    h = 1e-4                              # 1 basis point
+    p0 = par_bond_price(y, y)             # = 100 for a par bond
+    p_up = par_bond_price(y + h, y)
+    p_down = par_bond_price(y - h, y)
+    duration = -(p_up - p_down) / (2.0 * h * p0)
+    convexity = (p_up + p_down - 2.0 * p0) / (h ** 2 * p0)
+    return duration, convexity
+
+
 def align_and_transform(eq: pd.DataFrame, bd: pd.DataFrame) -> pd.DataFrame:
     """Inner-join on trading dates and build all return series."""
     # Keep only dates present in both datasets
@@ -65,8 +93,15 @@ def align_and_transform(eq: pd.DataFrame, bd: pd.DataFrame) -> pd.DataFrame:
     # Daily change in the 10-year gilt yield (decimal)
     df["gilt_dy"] = df["gilt_yield"].diff()
 
-    # Gilt return from the duration rule: bond prices move opposite to yields
-    df["gilt_ret"] = -config.BOND_DURATION * df["gilt_dy"]
+    # Duration and convexity of a 10y par gilt, measured at the previous day's yield
+    y_prev = df["gilt_yield"].shift(1)
+    dur, conv = par_bond_duration_convexity(y_prev.to_numpy())
+    df["gilt_dur"] = dur
+    df["gilt_conv"] = conv
+
+    # Gilt return = carry (one day of yield) - duration * dy + 0.5 * convexity * dy^2
+    carry = y_prev / config.TRADING_DAYS
+    df["gilt_ret"] = carry - df["gilt_dur"] * df["gilt_dy"] + 0.5 * df["gilt_conv"] * df["gilt_dy"] ** 2
 
     # Portfolio return: weights only add up correctly across assets with simple returns
     df["port_ret"] = config.EQ_WEIGHT * df["ftse_simple_ret"] + config.BOND_WEIGHT * df["gilt_ret"]
@@ -91,6 +126,8 @@ def main() -> None:
     print(f"Aligned final rows  : {len(df)}")
     print(f"Final date range    : {df['Date'].min().date()} -> {df['Date'].max().date()}")
     print(f"Missing values      : {int(df.isna().sum().sum())}")
+    print(f"Gilt duration range : {df['gilt_dur'].min():.2f} -> {df['gilt_dur'].max():.2f} years")
+    print(f"Gilt mean return    : {df['gilt_ret'].mean() * config.TRADING_DAYS:.2%} a year")
     print(f"Saved to            : {config.PROCESSED_FILE.relative_to(config.ROOT)}")
 
 

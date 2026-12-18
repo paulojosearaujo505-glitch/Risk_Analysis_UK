@@ -30,4 +30,6 @@ VAR_LEVEL = 0.99
 # Portfolio parameters (two-asset: FTSE 100 equity + 10y gilt)
 EQ_WEIGHT = 0.60          # 60% equity
 BOND_WEIGHT = 0.40        # 40% gilt
-BOND_DURATION = 8.0       # Modified duration proxy for 10y par gilt
+BOND_MATURITY = 10        # Years to maturity of the benchmark gilt
+BOND_COUPON_FREQ = 2      # Gilts pay coupons twice a year
+TRADING_DAYS = 252        # Trading days per year (used for daily carry and annualising)
